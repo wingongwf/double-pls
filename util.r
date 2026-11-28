@@ -52,6 +52,19 @@ is_invertible = function(A){
   return(qr(A)$rank == nrow(A))
 }
 
+is_no_mix = function(est, actual){
+  stopifnot(length(est) == length(actual))
+  size = length(est)
+  
+  for (i in 1:size){
+    for (j in 1:size){
+      if ((i < j) && (est[i] == est[j]) && actual[i]!=actual[j]) return(FALSE)
+    }
+  }
+  
+  return(TRUE)
+}
+
 B02vec = function(B0, N, T_, p){
   B0_vec = rep(NA, N*T_*p)
   for (i in 1:N){
@@ -159,6 +172,8 @@ eval_perf = function(N, T_, p, B0, K0, m0, fit, export=TRUE){
     correct_membership=all(group_hat == group0),
     correct_num_breaks=(m_hat == m0),
     correct_break_dates=all(regime_hat == regime0),
+    membership_no_mix=is_no_mix(est=group_hat, actual=group0),
+    regimes_no_mix=is_no_mix(est=regime_hat, actual=regime0),
     num_groups=K_hat,
     num_breaks=m_hat,
     sum_squared_errors=sum_squared_errors,
