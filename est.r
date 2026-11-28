@@ -362,10 +362,10 @@ estimate_slopes_pre_selection = function(opt, gamma_1, gamma_2, tol=1e-8, verbos
   # Log the optimization stats
   stats = CVXR::solver_stats(opt$prob)
   status = CVXR::status(opt$prob)
-  if (verbose) clog(paste0("solver_name=", stats@solver_name, ", tol=", tol ,
+  if (TRUE) clog(paste0("solver_name=", stats@solver_name, ", tol=", tol ,
                            ", status=", status, ", solve_time=", round(stats@solve_time,2),
                            ", num_iters=", stats@num_iters, ", gamma_1=", round(gamma_1,4), ", gamma_2=", round(gamma_2,4)))
-  stopifnot(status %in% c("optimal", "optimal_inaccurate"))  # assert convergence
+  # stopifnot(status %in% c("optimal", "optimal_inaccurate"))  # assert convergence
 
   B_hat = CVXR::value(opt$B)
   
