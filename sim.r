@@ -1,6 +1,6 @@
 # This module consists of all functions for running simulations
 
-run_replication = function(N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_max_start_value, gamma_min_ratio, num_gamma){
+run_replication = function(N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_max_start_value, gamma_min_ratio, num_gamma, tol_tune, tol_est){
   # Step 1: generate observations X and y
   # X: N x T_ x p
   # y: N x T_
@@ -15,20 +15,20 @@ run_replication = function(N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_max_st
   optimizer = make_optimizer(N=N, T_=T_, p=p, X=X, y=y, kappa=kappa)
   
   # Step 3: tune gamma_1 and gamma_2
-  gamma_max = tune_gamma_max(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, start_value=gamma_max_start_value)
+  gamma_max = tune_gamma_max(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, start_value=gamma_max_start_value, tol=tol_tune)
   gamma_grid = get_gamma_grid(gamma_max=gamma_max, gamma_min_ratio=gamma_min_ratio, num_gamma=num_gamma)
-  gamma_hat = tune_gamma(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, gamma_grid=gamma_grid)
+  gamma_hat = tune_gamma(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, gamma_grid=gamma_grid, tol=tol_tune)
   
   # Step 4: estimate slopes with given gamma_1 and gamma_2
   # A_hat: K_hat x (m_hat+1) x p
-  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, gamma_1=gamma_hat[1], gamma_2=gamma_hat[2], verbose=TRUE)
+  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=optimizer, gamma_1=gamma_hat[1], gamma_2=gamma_hat[2], tol=tol_est, verbose=TRUE)
   
   # Step 5: evaluate the performance
   metrics = eval_perf(N=N, T_=T_, p=p, B0=B0, K0=K0, m0=m0, fit=fit)
   return(metrics)
 }
 
-run_simulation = function(n_rep, N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_max_start_value, gamma_min_ratio, num_gamma){
+run_simulation = function(n_rep, N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_max_start_value, gamma_min_ratio, num_gamma, tol_tune, tol_est){
   make_csv_Btilde(N=N, T_=T_, p=p, filename=CSV_BETA)
   metrics = list(
     correct_num_groups=rep(NA, n_rep),
@@ -47,7 +47,7 @@ run_simulation = function(n_rep, N, T_, p, r, phi, K0, m0, pi_, L, kappa, gamma_
     clog(paste0("running loop=", rep, "/", n_rep))
     metrics_rep = run_replication(
       N=N, T_=T_, p=p, r=r, phi=phi, K0=K0, m0=m0,pi_=pi_, L=L, kappa=kappa,
-      gamma_max_start_value=gamma_max_start_value, gamma_min_ratio=gamma_min_ratio, num_gamma=num_gamma)
+      gamma_max_start_value=gamma_max_start_value, gamma_min_ratio=gamma_min_ratio, num_gamma=num_gamma, tol_tune=tol_tune, tol_est=tol_est)
     
     metrics$correct_num_groups[rep] = metrics_rep$correct_num_groups
     metrics$correct_membership[rep] = metrics_rep$correct_membership

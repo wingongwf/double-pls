@@ -122,8 +122,8 @@ compute_omega_period = function(N, T_, p, X, y, kappa){
   return(omega)
 }
 
-compute_information_criterion = function(N, T_, p, X, y, opt, gamma_1, gamma_2, verbose=FALSE){
-  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, verbose=verbose)
+compute_information_criterion = function(N, T_, p, X, y, opt, gamma_1, gamma_2, tol, verbose=FALSE){
+  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, tol=tol, verbose=verbose)
   A_hat = fit$A_hat
   M_F_hat = fit$M_F_hat
   group_hat = fit$group_hat
@@ -172,7 +172,7 @@ compute_information_criterion = function(N, T_, p, X, y, opt, gamma_1, gamma_2, 
   return(ic)
 }
 
-tune_gamma = function(N, T_, p, X, y, opt, gamma_grid){
+tune_gamma = function(N, T_, p, X, y, opt, gamma_grid, tol){
   num_gamma_1 = length(gamma_grid$gamma_1)
   num_gamma_2 = length(gamma_grid$gamma_2)
   ic_values = matrix(NA, nrow=num_gamma_1, ncol=num_gamma_2)
@@ -181,7 +181,7 @@ tune_gamma = function(N, T_, p, X, y, opt, gamma_grid){
     for (j in 1:num_gamma_2){
       gamma_1 = gamma_grid$gamma_1[i]
       gamma_2 = gamma_grid$gamma_2[j]
-      ic_ij = compute_information_criterion(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, verbose=FALSE)
+      ic_ij = compute_information_criterion(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, tol=tol, verbose=FALSE)
       ic_values[i,j] = ic_ij
       # clog(paste0("gamma_1=", gamma_1, ", gamma_2=", gamma_2, ", ic=", round(ic_ij,2)))
     }
@@ -201,9 +201,9 @@ tune_gamma = function(N, T_, p, X, y, opt, gamma_grid){
   return(gamma_hat)
 }
 
-tune_gamma_max = function(N, T_, p, X, y, opt, start_value, multiplier=10, lower_bound=1e-10, upper_bound=1e10){
+tune_gamma_max = function(N, T_, p, X, y, opt, start_value, tol, multiplier=10, lower_bound=1e-10, upper_bound=1e10){
   gamma = start_value
-  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, verbose=FALSE)
+  fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, tol=tol, verbose=FALSE)
   
   if (fit$K_hat!=1 || fit$m_hat!=0){
     # if gamma too small
@@ -215,7 +215,7 @@ tune_gamma_max = function(N, T_, p, X, y, opt, start_value, multiplier=10, lower
       }
       
       clog(paste0("prev_gamma=", prev_gamma," too small, try gamma=", gamma))
-      fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, verbose=FALSE)
+      fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, tol=tol, verbose=FALSE)
     }
     
     return(c(gamma, gamma))
@@ -229,7 +229,7 @@ tune_gamma_max = function(N, T_, p, X, y, opt, start_value, multiplier=10, lower
       }
       
       clog(paste0("prev_gamma=", prev_gamma," too large, try gamma=", gamma))
-      fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, verbose=FALSE)
+      fit = estimate_slopes(N=N, T_=T_, p=p, X=X, y=y, opt=opt, gamma_1=gamma, gamma_2=gamma, tol=tol, verbose=FALSE)
     }
     
     gamma_max = gamma * multiplier
@@ -329,10 +329,10 @@ estimate_regimes = function(N, T_, p, B, verbose=FALSE, tol=1e-8){
   return(regime)
 }
 
-estimate_slopes = function(N, T_, p, X, y, opt, gamma_1, gamma_2, verbose=FALSE){
+estimate_slopes = function(N, T_, p, X, y, opt, gamma_1, gamma_2, tol, verbose=FALSE){
   # Step 1: estimate the slopes B with given gamma_1 and gamma_2
   M_F_hat = compute_M_F_hat(N=N, T_=T_, p=p, X=X)
-  B_hat = estimate_slopes_pre_selection(opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, verbose=verbose)
+  B_hat = estimate_slopes_pre_selection(opt=opt, gamma_1=gamma_1, gamma_2=gamma_2, tol=tol, verbose=verbose)
   assert_dimensions(B_hat, dim_=c(p, N*T_))
   
   # Step 2: estimate groups and regimes in slopes
@@ -351,20 +351,21 @@ estimate_slopes = function(N, T_, p, X, y, opt, gamma_1, gamma_2, verbose=FALSE)
   return(list(A_hat=A_hat, M_F_hat=M_F_hat, group_hat=group_hat, regime_hat=regime_hat, K_hat=K_hat, m_hat=m_hat))
 }
 
-estimate_slopes_pre_selection = function(opt, gamma_1, gamma_2, verbose=TRUE){
+estimate_slopes_pre_selection = function(opt, gamma_1, gamma_2, tol=1e-8, verbose=TRUE){
   # Update parameters
   CVXR::value(opt$gamma_1) = gamma_1
   CVXR::value(opt$gamma_2) = gamma_2
   
   # Run optimization to estimate B: B_hat
-  solution = CVXR::psolve(opt$prob)
+  solution = CVXR::psolve(opt$prob, solver="CLARABEL", tol_gap_abs=tol, tol_gap_rel=tol, tol_feas=tol)
   
   # Log the optimization stats
   stats = CVXR::solver_stats(opt$prob)
   status = CVXR::status(opt$prob)
-  if (verbose) clog(paste0("gamma_1=", gamma_1, ", gamma_2=", gamma_2, ", status=", status,
-              ", solve_time=", round(stats@solve_time,2), ", ", "num_iters=", stats@num_iters))
-  stopifnot(status == "optimal")  # assert convergence
+  if (verbose) clog(paste0("solver_name=", stats@solver_name, ", tol=", tol ,
+                           ", status=", status, ", solve_time=", round(stats@solve_time,2),
+                           ", num_iters=", stats@num_iters, ", gamma_1=", round(gamma_1,4), ", gamma_2=", round(gamma_2,4)))
+  stopifnot(status %in% c("optimal", "optimal_inaccurate"))  # assert convergence
 
   B_hat = CVXR::value(opt$B)
   

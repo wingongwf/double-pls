@@ -207,7 +207,17 @@ read_args = function(args){
     # parameters for tuning gamma
     gamma_max_start_value=as.numeric(params$gamma_max_start_value),
     gamma_min_ratio=as.numeric(params$gamma_min_ratio),
-    num_gamma=as.integer(params$num_gamma)
+    num_gamma=as.integer(params$num_gamma),
+    
+    # CVXR tolerance for tuning gamma
+    # applies to tol_gap_abs, tol_gap_rel, tol_feas
+    # default value in CVXR is 1e-8
+    tol_tune=as.numeric(params$tol_tune),
+    
+    # CVXR tolerance for actual estimation
+    # applies to tol_gap_abs, tol_gap_rel, tol_feas
+    # default value in CVXR is 1e-8
+    tol_est=as.numeric(params$tol_est)
   )
   
   return(out)
